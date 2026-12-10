@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#10151a" />
+  <title>Eren Yeager: Rage of the Titans — Prototype</title>
+  <style>
+    :root { --ink:#f3eee1; --gold:#e4b85e; --red:#b8453d; --panel:rgba(13,20,25,.78); }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#151d25; color:var(--ink); font-family:Georgia,'Times New Roman',serif; touch-action:none; }
+    #game { position:fixed; inset:0; }
+    canvas { display:block; width:100%; height:100%; }
+    .hud { position:fixed; inset:0; pointer-events:none; text-shadow:0 2px 6px #000; }
+    .brand { position:absolute; top:20px; left:24px; letter-spacing:.14em; font-size:12px; color:#e4c47f; }
+    .brand strong { display:block; color:#fff5da; font-size:20px; letter-spacing:.08em; margin-top:3px; }
+    .status { position:absolute; top:20px; right:22px; width:min(240px,45vw); background:var(--panel); border:1px solid #d5bb8050; padding:12px 14px; }
+    .statline { display:flex; justify-content:space-between; font:11px Arial,sans-serif; letter-spacing:.12em; margin:4px 0 6px; }
+    .bar { height:8px; background:#342f2b; border:1px solid #ffffff25; margin-bottom:9px; }
+    .fill { height:100%; width:100%; background:linear-gradient(90deg,#9b342e,#e65c43); transition:width .2s; }
+    #staminaFill { background:linear-gradient(90deg,#b98935,#f0d275); }
+    #titanHealthFill { background:linear-gradient(90deg,#773531,#e26450); }
+    #titanStatus { display:none; }
+    .objective { position:absolute; top:120px; left:24px; max-width:295px; padding:10px 13px; background:var(--panel); border-left:3px solid var(--gold); font:12px/1.5 Arial,sans-serif; }
+    .objective b { display:block; color:#e8c573; font-size:10px; letter-spacing:.17em; margin-bottom:4px; }
+    #message { position:absolute; left:50%; top:20%; transform:translateX(-50%); padding:10px 18px; background:#111a20bb; color:#f1d48b; font-size:15px; letter-spacing:.08em; text-align:center; opacity:0; transition:opacity .25s; }
+    .crosshair { position:absolute; top:50%; left:50%; width:7px; height:7px; border:1px solid #fff9; border-radius:50%; transform:translate(-50%,-50%); }
+    .bottom-help { position:absolute; bottom:20px; left:50%; transform:translateX(-50%); white-space:nowrap; color:#e9e1d3; font:11px Arial,sans-serif; letter-spacing:.05em; background:#0b1118a8; padding:8px 12px; }
+    .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:linear-gradient(90deg,#0b1219dd,#10182091),radial-gradient(ellipse at 70% 40%,#ba794b55,transparent 55%); z-index:5; }
+    .intro { width:min(620px,90vw); padding:32px; border:1px solid #d9b86670; background:linear-gradient(140deg,#121b21ed,#171d21e8); box-shadow:0 18px 70px #0009; }
+    .eyebrow { color:#dfb755; font:11px Arial,sans-serif; letter-spacing:.28em; }
+    h1 { font-size:clamp(29px,5vw,54px); line-height:.97; margin:13px 0 15px; color:#f7f0df; text-shadow:0 3px 0 #503528; }
+    .intro p { color:#d5d0c4; font:14px/1.65 Arial,sans-serif; }
+    .intro .tip { border-top:1px solid #ffffff20; padding-top:12px; color:#bfb9aa; font-size:12px; }
+    button { font:inherit; color:inherit; cursor:pointer; }
+    #startBtn { margin-top:8px; padding:13px 24px; border:0; background:#a83c31; color:#fff5e3; font: bold 12px Arial,sans-serif; letter-spacing:.16em; box-shadow:0 4px 0 #692820; }
+    #startBtn:hover { background:#c24a3d; }
+    .mobile-controls { display:none; position:fixed; inset:0; pointer-events:none; z-index:3; }
+    .stick-zone { position:absolute; left:18px; bottom:24px; width:138px; height:138px; border-radius:50%; background:#151d2580; border:1px solid #ffffff40; pointer-events:auto; touch-action:none; }
+    .stick { position:absolute; width:58px; height:58px; left:39px; top:39px; border-radius:50%; background:#d8c99a70; border:1px solid #fff9; }
+    .mobile-actions { position:absolute; right:15px; bottom:18px; display:grid; grid-template-columns:repeat(2,64px); gap:9px; pointer-events:auto; }
+    .mobile-actions button { width:62px; height:52px; border-radius:13px; background:#18232bc9; border:1px solid #e8cf8e99; color:#fff2d6; font:10px Arial,sans-serif; letter-spacing:.04em; touch-action:none; }
+    .mobile-actions button:active { background:#a83c31dd; }
+    #lookZone { display:none; position:absolute; right:0; top:0; width:54%; height:65%; pointer-events:auto; }
+    @media (pointer:coarse),(max-width:760px) {
+      .mobile-controls { display:block; }
+      #lookZone { display:block; }
+      .bottom-help { display:none; }
+      .brand { top:12px; left:13px; font-size:9px; }
+      .brand strong { font-size:15px; }
+      .status { top:12px; right:12px; padding:8px; }
+      .objective { top:88px; left:12px; font-size:10px; max-width:210px; }
+      .objective b { font-size:9px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div class="hud">
+    <div class="brand">FIELD TEST · WALL ROSE <strong>RAGE OF THE TITANS</strong></div>
+    <div class="status">
+      <div class="statline"><span>VITALITY</span><span id="healthText">100 / 100</span></div><div class="bar"><div class="fill" id="healthFill"></div></div>
+      <div class="statline"><span>GAS / STAMINA</span><span id="staminaText">100%</span></div><div class="bar"><div class="fill" id="staminaFill"></div></div>
+      <div id="titanStatus"><div class="statline"><span>RAGE FORM</span><span id="rageText">100%</span></div><div class="bar"><div class="fill" id="rageFill"></div></div></div>
+    </div>
+    <div class="objective"><b>FIELD ORDER · 01</b><span id="objectiveText">Reach the roaming Titan. Strike its nape with your blades—or unleash the power within.</span></div>
+    <div id="message"></div><div class="crosshair"></div>
+    <div class="bottom-help">WASD MOVE · MOUSE LOOK · SPACE JUMP · CLICK ATTACK · Q GRAPPLE · E TRANSFORM · SHIFT DODGE</div>
+  </div>
+  <div id="mobileControls" class="mobile-controls">
+    <div id="stickZone" class="stick-zone"><div id="stick" class="stick"></div></div>
+    <div id="lookZone"></div>
+    <div class="mobile-actions">
+      <button data-action="attack">SLASH</button><button data-action="grapple">GRAPPLE</button>
+      <button data-action="jump">JUMP</button><button data-action="dodge">DODGE</button>
+      <button data-action="transform">TRANSFORM</button><button data-action="special">RAGE</button>
+    </div>
+  </div>
+  <div id="intro" class="overlay"><div class="intro">
+    <div class="eyebrow">A PLAYABLE 3D ACTION RPG PROTOTYPE</div>
+    <h1>EREN YEAGER:<br>RAGE OF THE TITANS</h1>
+    <p>The breach is open. Steel your resolve, cross the ruined quarter, and face the giant stalking the old plaza. Master your omni-directional gear—or become the force that turns the tide.</p>
+    <p class="tip">Explore the walled city, grapple between rooftops, and land close-range blade strikes on the Titan's nape. Transformation is powerful but temporary. This original prototype uses stylized, procedural 3D art.</p>
+    <button id="startBtn">ENTER THE BATTLEFIELD</button>
+  </div></div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const mount = document.getElementById('game');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9aabb2);
+    scene.fog = new THREE.Fog(0x9aabb2, 55, 190);
+    const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, .1, 350);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    mount.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xdce9ed, 0x55493c, 2.0));
+    const sun = new THREE.DirectionalLight(0xffdfae, 3.2);
+    sun.position.set(-35, 55, 22); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024); sun.shadow.camera.left = -80; sun.shadow.camera.right = 80; sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
+    scene.add(sun);
+    const warm = new THREE.PointLight(0xe79354, 35, 35); warm.position.set(13, 9, -23); scene.add(warm);
+
+    const mat = (color, roughness=.86, extra={}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+    const groundMat = mat(0x656354), stone = mat(0x938777), darkStone = mat(0x665d54), roofMat = mat(0x584b45), timber = mat(0x473b32), grass = mat(0x526047), flesh = mat(0xb78f73), coatMat = mat(0x485c57), pantsMat = mat(0x343b3c), leather = mat(0x453b33), steel = mat(0xb9c6c5,.32,{metalness:.7}), titanSkin = mat(0xa78b7b), titanHair = mat(0x513b36), redGlow = new THREE.MeshBasicMaterial({color:0xff6a38});
+    const boxGeo = new THREE.BoxGeometry(1,1,1);
+    function box(parent, x,y,z, sx,sy,sz, material, cast=true) {
+      const m = new THREE.Mesh(boxGeo, material); m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow=cast; m.receiveShadow=true; parent.add(m); return m;
+    }
+    function cylinder(parent,x,y,z,r1,r2,h,material,segments=8) {
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+    }
+    // Broad playable island and worn street
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(230,230), groundMat); floor.rotation.x=-Math.PI/2; floor.position.y=-.12; floor.receiveShadow=true; scene.add(floor);
+    // Cobblestone street strips and broken paving
+    for(let i=0;i<45;i++) {
+      const x=(Math.random()-.5)*95, z=(Math.random()-.5)*100;
+      if(Math.abs(x)<5 && Math.abs(z)<48) continue;
+      const p=box(scene,x,-.035,z,.8+Math.random()*1.5,.08,.7+Math.random()*1.2, i%3?mat(0x827a69):mat(0x554f46),false); p.rotation.y=Math.random()*Math.PI;
+    }
+    // Walled city perimeter
+    for(let i=0;i<4;i++) {
+      const len=112, y=18;
+      let wall;
+      if(i<2) wall=box(scene,(i===0?-1:1)*56,y/2,0,3,y,len,mat(0xb1a899));
+      else wall=box(scene,0,y/2,(i===2?-1:1)*56,len,y,3,mat(0xb1a899));
+      for(let j=-5;j<=5;j++) {
+        if(i<2) box(scene,(i===0?-1:1)*56, y+1, j*10,3,2,1.3,stone);
+        else box(scene,j*10,y+1,(i===2?-1:1)*56,1.3,2,3,stone);
+      }
+    }
+    // Architecture: clustered roofed houses, watchtowers and a central square
+    const buildings=[];
+    function buildHouse(x,z,w,d,h,broken=false) {
+      const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+      const wallMat=mat([0xa89b87,0x978c7e,0xb5a58e,0x887d70][Math.floor(Math.random()*4)]);
+      box(g,0,h/2,0,w,h,d,wallMat);
+      const roof=cylinder(g,0,h+.25,0,Math.max(w,d)*.72,Math.max(w,d)*.72,1.2,roofMat,4); roof.rotation.y=Math.PI/4; roof.scale.y=1;
+      // timber beams, windows, doorway
+      box(g,0,1.25,d/2+.025,w*.18,2.5,.08,timber,false);
+      for(const side of [-1,1]) for(const xx of [-w*.28,w*.28]) {
+        const win=box(g,xx,h*.61,side*(d/2+.04),.62,.95,.1,mat(0x303b40),false); win.position.x=xx;
+      }
+      box(g,-w*.49,h*.46,0,.12,h*.92,.14,timber,false); box(g,w*.49,h*.46,0,.12,h*.92,.14,timber,false);
+      if(broken) { const rubble=box(g,w*.42,.4,-d*.2,w*.5,.8,d*.5,darkStone); rubble.rotation.z=.2; }
+      buildings.push({x,z,r:Math.max(w,d)*.7,h:h+1}); return g;
+    }
+    for(let z=-44;z<=44;z+=15) for(let x=-44;x<=44;x+=16) {
+      if(Math.abs(x)<12 && Math.abs(z)<13) continue;
+      if(Math.random()>.13) buildHouse(x+(Math.random()-.5)*3,z+(Math.random()-.5)*3,7+Math.random()*3,7+Math.random()*3,7+Math.random()*5,Math.random()<.25);
+    }
+    // Landmark clock tower and military outpost
+    const tower=new THREE.Group(); tower.position.set(-17,0,-12); scene.add(tower);
+    box(tower,0,8,0,7,16,7,stone); cylinder(tower,0,17,0,5.6,5.6,2,roofMat,4).rotation.y=Math.PI/4;
+    const clockFace=cylinder(tower,0,11.5,3.58,2,2,.15,mat(0xe1d5b9)); clockFace.rotation.x=Math.PI/2;
+    box(tower,0,11.5,3.72,.15,1.3,.08,timber,false); box(tower,.35,11.8,3.72,.9,.13,.08,timber,false);
+    const base=box(scene,27,1,-29,18,2,13,mat(0x77766b));
+    for(let i=0;i<3;i++){ box(scene,20+i*6,3,-29,2,4,2,mat(0x9e9584)); }
+    // Patches of weeds and dead trees
+    for(let i=0;i<48;i++) {
+      const x=(Math.random()-.5)*102,z=(Math.random()-.5)*102;
+      if(Math.abs(x)<6&&Math.abs(z)<8) continue;
+      const h=1+Math.random()*2.2;
+      cylinder(scene,x,h/2,z,.17,.3,h,timber,5);
+      for(let k=0;k<4;k++) { const limb=box(scene,x+(Math.random()-.5)*1.8,h*.7,z+(Math.random()-.5)*1.8,.12,h*.6,.13,timber,false); limb.rotation.z=(Math.random()-.5)*1.2; }
+      if(i%2===0) { const tuft=box(scene,x,.12,z,.8,.2,.8,grass,false); tuft.rotation.y=Math.random(); }
+    }
+
+    function createHuman() {
+      const root=new THREE.Group(); scene.add(root);
+      const model=new THREE.Group(); root.add(model);
+      // body parts are individually pivoted for simple animation
+      const torso=box(model,0,1.35,0,.62,.85,.34,coatMat);
+      box(model,0,1.68,-.02,.66,.23,.37,mat(0x777c70)); // cloak collar
+      const head=cylinder(model,0,2.05,0,.22,.24,.48,flesh,10); head.scale.set(1,1.05,.86);
+      // signature dark, swept hair and fringe
+      const hair=cylinder(model,0,2.28,0,.29,.26,.27,titanHair,8); hair.position.y=2.28;
+      for(let i=0;i<5;i++){ const fringe=box(model,-.17+i*.085,2.12,.18,.1,.24,.1,titanHair,false); fringe.rotation.z=-.2+i*.1; }
+      for(const s of [-1,1]) {
+        const leg=new THREE.Group(); leg.position.set(s*.19,.98,0); model.add(leg);
+        box(leg,0,-.37,0,.25,.78,.28,pantsMat); box(leg,0,-.78,.08,.28,.16,.42,leather);
+        leg.userData.pivot=true; model.userData.legs??=[]; model.userData.legs.push(leg);
+        const arm=new THREE.Group(); arm.position.set(s*.39,1.65,0); model.add(arm);
+        box(arm,0,-.25,0,.2,.52,.23,coatMat); cylinder(arm,0,-.56,0,.105,.1,.2,flesh,7);
+        arm.userData.pivot=true; model.userData.arms??=[]; model.userData.arms.push(arm);
+        box(model,s*.42,1.03,-.05,.22,.48,.25,mat(0x8c806c)); // ODM canisters
+        box(model,s*.48,1.23,-.04,.12,.08,.28,steel,false);
+        const blade=box(model,s*.52,1.18,.34,.075,.07,.82,steel,false); blade.rotation.x=.15;
+      }
+      // harness straps
+      const strap=box(model,0,1.45,.19,.09,.75,.035,leather,false); strap.rotation.z=.45;
+      const strap2=box(model,0,1.45,.19,.09,.75,.035,leather,false); strap2.rotation.z=-.45;
+      root.userData.model=model; root.userData.torso=torso;
+      return root;
+    }
+    function createTitan(material=titanSkin, scale=1) {
+      const g=new THREE.Group();
+      const body=new THREE.Group(); g.add(body);
+      cylinder(body,0,1.55,0,.55,.72,1.45,material,9);
+      const chest=box(body,0,2.02,0,1.25,1.15,.62,material); chest.rotation.x=-.06;
+      cylinder(body,0,2.9,0,.38,.42,.55,material,9);
+      const head=cylinder(body,0,3.45,0,.43,.38,.8,material,8);
+      // jaw, brow, luminous eyes
+      box(body,0,3.22,.31,.52,.28,.35,material);
+      for(const s of [-1,1]) {
+        const eye=box(body,s*.17,3.53,.39,.09,.07,.035,redGlow,false);
+        box(body,s*.19,3.65,.36,.25,.1,.17,titanHair,false);
+        const arm=new THREE.Group(); arm.position.set(s*.78,2.3,0); body.add(arm);
+        cylinder(arm,0,-.57,0,.24,.32,1.2,material,8);
+        cylinder(arm,0,-1.28,.04,.16,.22,.25,material,7);
+        arm.userData.isArm=true; arm.userData.side=s; body.userData.arms??=[]; body.userData.arms.push(arm);
+        const leg=new THREE.Group(); leg.position.set(s*.36,1.05,0); body.add(leg);
+        cylinder(leg,0,-.62,0,.27,.34,1.25,material,8);
+        box(leg,0,-1.28,.2,.36,.28,.65,material);
+        body.userData.legs??=[]; body.userData.legs.push(leg);
+      }
+      // wild hair spikes
+      for(let i=0;i<7;i++){const spike=box(body,(i-3)*.1,3.91,-.02,.12,.46,.15,titanHair); spike.rotation.z=(i-3)*-.17;}
+      body.position.y=0; g.scale.setScalar(scale); g.userData.body=body; return g;
+    }
+    const player=createHuman(); player.position.set(0,0,13);
+    const enemy=createTitan(mat(0x8d7168),2.65); enemy.position.set(12,0,-17); scene.add(enemy);
+    enemy.userData.health=100; enemy.userData.maxHealth=100; enemy.userData.cooldown=2; enemy.userData.phase=Math.random()*6;
+
+    // Particle effects
+    const particles=[];
+    function burst(position,color=0xe6a45e,count=15) {
+      const geo=new THREE.BufferGeometry(); const arr=new Float32Array(count*3); const vel=[];
+      for(let i=0;i<count;i++){arr[i*3]=position.x;arr[i*3+1]=position.y;arr[i*3+2]=position.z;vel.push(new THREE.Vector3((Math.random()-.5)*7,Math.random()*7,(Math.random()-.5)*7));}
+      geo.setAttribute('position',new THREE.BufferAttribute(arr,3));
+      const points=new THREE.Points(geo,new THREE.PointsMaterial({color,size:.24,transparent:true,opacity:.9,depthWrite:false})); scene.add(points); particles.push({points,vel,life:.8});
+    }
+    // Grappling cable
+    const cableMat=new THREE.LineBasicMaterial({color:0xd9d4c1,transparent:true,opacity:.85});
+    const cableGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);
+    const cable=new THREE.Line(cableGeo,cableMat); scene.add(cable); cable.visible=false;
+    const playerState={health:100,stamina:100,rage:100, titan:false, attackCd:0, grapple:null, invuln:0, speed:0, velocity:new THREE.Vector3(), yaw:0, pitch:.2, grounded:true, jumpVel:0, kills:0};
+    const keys={}; let started=false, gameOver=false, time=0, cameraDrag=false,lastPointer={x:0,y:0};
+    const cameraOffset=new THREE.Vector3();
+    function showMessage(txt,duration=2.2){const el=document.getElementById('message');el.textContent=txt;el.style.opacity=1;clearTimeout(showMessage.timer);showMessage.timer=setTimeout(()=>el.style.opacity=0,duration*1000);}
+    function healthUI(){
+      document.getElementById('healthFill').style.width=`${Math.max(0,playerState.health)}%`;
+      document.getElementById('healthText').textContent=`${Math.ceil(playerState.health)} / 100`;
+      document.getElementById('staminaFill').style.width=`${playerState.stamina}%`;
+      document.getElementById('staminaText').textContent=`${Math.ceil(playerState.stamina)}%`;
+      document.getElementById('titanStatus').style.display=playerState.titan?'block':'none';
+      document.getElementById('rageFill').style.width=`${playerState.rage}%`;document.getElementById('rageText').textContent=`${Math.ceil(playerState.rage)}%`;
+    }
+    const moveInput=new THREE.Vector2(); let touchStick=null, lookTouch=null;
+    function updateStick(e){const r=document.getElementById('stickZone').getBoundingClientRect();const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.min(48,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);document.getElementById('stick').style.transform=`translate(${Math.cos(a)*len}px,${Math.sin(a)*len}px)`;moveInput.set(Math.cos(a)*len/48,-Math.sin(a)*len/48);}
+    const stickZone=document.getElementById('stickZone');
+    stickZone.addEventListener('pointerdown',e=>{touchStick=e.pointerId;stickZone.setPointerCapture(e.pointerId);updateStick(e);});
+    stickZone.addEventListener('pointermove',e=>{if(e.pointerId===touchStick)updateStick(e);});
+    function resetStick(){touchStick=null;moveInput.set(0,0);document.getElementById('stick').style.transform='translate(0,0)';}
+    stickZone.addEventListener('pointerup',resetStick);stickZone.addEventListener('pointercancel',resetStick);
+    document.getElementById('lookZone').addEventListener('pointerdown',e=>{lookTouch=e.pointerId;lastPointer={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);});
+    document.getElementById('lookZone').addEventListener('pointermove',e=>{if(e.pointerId===lookTouch){playerState.yaw-=(e.clientX-lastPointer.x)*.006;playerState.pitch=THREE.MathUtils.clamp(playerState.pitch+(e.clientY-lastPointer.y)*.003,-.15,.78);lastPointer={x:e.clientX,y:e.clientY};}});
+    document.getElementById('lookZone').addEventListener('pointerup',()=>lookTouch=null);
+    window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(!started)return;
+      if(e.code==='KeyQ')grapple();if(e.code==='KeyE')transform();if(e.code==='Space')jump();if(e.code==='ShiftLeft'||e.code==='ShiftRight')dodge();if(e.code==='KeyF')special();
+    });
+    window.addEventListener('keyup',e=>keys[e.code]=false);
+    renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0&&started)attack();if(e.button===2&&started)grapple();});
+    renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+    renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons===2){playerState.yaw-=e.movementX*.004;playerState.pitch=THREE.MathUtils.clamp(playerState.pitch+e.movementY*.003,-.15,.78);}});
+    document.querySelectorAll('.mobile-actions button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();if(!started)return;({attack,grapple,jump,dodge,transform,special})[b.dataset.action]?.();}));
+    function attack(){if(playerState.attackCd>0||gameOver)return;playerState.attackCd=playerState.titan?.72:.48;
+      const dist=player.position.distanceTo(enemy.position);
+      const range=playerState.titan?13:8;
+      if(dist<range){
+        const damage=playerState.titan?24:19;enemy.userData.health=Math.max(0,enemy.userData.health-damage);burst(new THREE.Vector3(enemy.position.x,playerState.titan?8:9,enemy.position.z),playerState.titan?0xff653e:0xe9d7a2,17);
+        showMessage(playerState.titan?'TITAN STRIKE · 24 DAMAGE':'NAPE STRIKE · 19 DAMAGE',1.1);
+        if(enemy.userData.health<=0){enemy.visible=false;playerState.kills++;document.getElementById('objectiveText').textContent='The plaza is quiet—for now. The walls still need you.';showMessage('TITAN SLAIN · FIELD ORDER COMPLETE',4);}
+      } else showMessage(playerState.titan?'Too far—close the distance!':'Get close to the nape! Grapple in, then strike.',1.4);
+    }
+    function grapple(){if(playerState.titan){showMessage('ODM gear unavailable in Titan form.');return;}if(playerState.stamina<6){showMessage('Low gas!');return;}
+      if(playerState.grapple){playerState.grapple=null;cable.visible=false;showMessage('Cable released.',.8);return;}
+      const origin=player.position.clone().add(new THREE.Vector3(0,1.55,0));
+      let target=null,best=44;
+      for(const b of buildings){const p=new THREE.Vector3(b.x,b.h*.78,b.z);const d=p.distanceTo(origin);if(d<best){best=d;target=p;}}
+      if(!target){showMessage('No anchor in range—aim toward a rooftop.');return;}
+      playerState.grapple=target;playerState.stamina=Math.max(0,playerState.stamina-5);showMessage('ANCHOR LOCKED · REEL IN',1);
+      const dir=target.clone().sub(player.position);playerState.velocity.add(dir.normalize().multiplyScalar(15));
+    }
+    function jump(){if(playerState.grounded){playerState.jumpVel=playerState.titan?10:8;playerState.grounded=false;}}
+    function dodge(){if(playerState.stamina<12||gameOver)return;playerState.stamina-=12;playerState.invuln=.48;
+      const dir=new THREE.Vector3(Math.sin(playerState.yaw),0,Math.cos(playerState.yaw));if(moveInput.length()>.1)dir.set(Math.sin(playerState.yaw)*moveInput.y+Math.cos(playerState.yaw)*moveInput.x,0,Math.cos(playerState.yaw)*moveInput.y-Math.sin(playerState.yaw)*moveInput.x).normalize();
+      playerState.velocity.add(dir.multiplyScalar(playerState.titan?16:21));burst(player.position.clone().add(new THREE.Vector3(0,.7,0)),0xd7d5c8,6);
+    }
+    function transform(){if(playerState.rage<20){showMessage('Rage depleted—hold on to your strength.');return;}
+      playerState.titan=!playerState.titan;
+      if(playerState.titan){player.visible=false;player.userData.titanModel=createTitan(mat(0x987b6d),3.25);player.userData.titanModel.position.copy(player.position);scene.add(player.userData.titanModel);burst(player.position.clone().add(new THREE.Vector3(0,2,0)),0xff8248,48);showMessage('THE ATTACK TITAN AWAKENS!',2.5);}
+      else {if(player.userData.titanModel){scene.remove(player.userData.titanModel);player.userData.titanModel=null;}player.visible=true;showMessage('Human form restored · recover and regroup.',2);}
+      healthUI();
+    }
+    function special(){if(!playerState.titan){if(playerState.rage>=25){playerState.rage-=25;burst(player.position.clone().add(new THREE.Vector3(0,1,0)),0xd6e5e8,15);dodge();showMessage('SURVEY CORPS BURST · EVADE',1);}else showMessage('Rage needs time to recover.');return;}
+      if(playerState.rage<18){showMessage('Rage depleted.');return;}playerState.rage-=18;
+      const d=player.position.distanceTo(enemy.position);if(d<17){enemy.userData.health=Math.max(0,enemy.userData.health-34);burst(new THREE.Vector3(enemy.position.x,8,enemy.position.z),0xff502e,42);showMessage('RAGE SLAM · 34 DAMAGE',1.3);if(enemy.userData.health<=0){enemy.visible=false;document.getElementById('objectiveText').textContent='The plaza is quiet—for now. The walls still need you.';showMessage('TITAN SLAIN · FIELD ORDER COMPLETE',4);}}
+      else showMessage('Shockwave missed—move closer to the enemy.');
+      playerState.invuln=.8;
+    }
+    document.getElementById('startBtn').addEventListener('click',()=>{started=true;document.getElementById('intro').style.display='none';showMessage('FIELD ORDER: DEFEAT THE TITAN',2.2);});
+    function forwardVector(){return new THREE.Vector3(Math.sin(playerState.yaw),0,Math.cos(playerState.yaw));}
+    function updatePlayer(dt){
+      playerState.attackCd=Math.max(0,playerState.attackCd-dt);playerState.invuln=Math.max(0,playerState.invuln-dt);
+      const f=forwardVector(),right=new THREE.Vector3(f.z,0,-f.x);
+      let ix=moveInput.x,iy=moveInput.y;
+      if(keys.KeyW||keys.ArrowUp)iy=1;if(keys.KeyS||keys.ArrowDown)iy=-1;if(keys.KeyA||keys.ArrowLeft)ix=-1;if(keys.KeyD||keys.ArrowRight)ix=1;
+      const input=new THREE.Vector3().addScaledVector(right,ix).addScaledVector(f,iy);if(input.length()>1)input.normalize();
+      const speed=playerState.titan?6.2:8.6;
+      playerState.velocity.x+=(input.x*speed-playerState.velocity.x)*Math.min(1,dt*7);
+      playerState.velocity.z+=(input.z*speed-playerState.velocity.z)*Math.min(1,dt*7);
+      if(playerState.grapple){const delta=playerState.grapple.clone().sub(player.position);const d=delta.length();if(d<3.2){playerState.grapple=null;cable.visible=false;}else{const pull=delta.normalize();playerState.velocity.addScaledVector(pull,dt*25);playerState.velocity.y+=dt*4;playerState.stamina=Math.max(0,playerState.stamina-dt*4);}}
+      playerState.jumpVel-=22*dt;player.position.y+=playerState.jumpVel*dt;if(player.position.y<=0){player.position.y=0;playerState.jumpVel=0;playerState.grounded=true;}
+      player.position.x+=playerState.velocity.x*dt;player.position.z+=playerState.velocity.z*dt;
+      playerState.velocity.multiplyScalar(Math.pow(.08,dt));
+      player.position.x=THREE.MathUtils.clamp(player.position.x,-51,51);player.position.z=THREE.MathUtils.clamp(player.position.z,-51,51);
+      if(input.lengthSq()>.02)player.rotation.y=Math.atan2(input.x,input.z);
+      const model=playerState.titan?player.userData.titanModel:player;
+      if(model){const body=playerState.titan?model.userData.body:player.userData.model;const t=time*9; if(body?.userData.legs)body.userData.legs.forEach((l,i)=>l.rotation.x=Math.sin(t+i*Math.PI)*Math.min(.45,input.length()*.5)); if(body?.userData.arms)body.userData.arms.forEach((a,i)=>a.rotation.x=Math.sin(t+i*Math.PI+Math.PI)*.2);}
+      if(!playerState.titan&&playerState.grapple){cable.visible=true;cable.geometry.setFromPoints([player.position.clone().add(new THREE.Vector3(0,1.5,0)),playerState.grapple]);}else cable.visible=false;
+      if(playerState.stamina<100)playerState.stamina=Math.min(100,playerState.stamina+dt*(playerState.grapple?1.5:9));
+      if(!playerState.titan)playerState.rage=Math.min(100,playerState.rage+dt*2.7);
+      else {playerState.rage-=dt*4.4;if(playerState.rage<=0){playerState.rage=0;transform();}}
+    }
+    function updateEnemy(dt){if(!enemy.visible)return;
+      const dist=enemy.position.distanceTo(player.position);enemy.userData.cooldown-=dt;enemy.userData.phase+=dt;
+      const dir=player.position.clone().sub(enemy.position);dir.y=0;
+      if(dist>5.8){dir.normalize();enemy.position.addScaledVector(dir,dt*(dist>12?2.3:1.35));enemy.rotation.y=Math.atan2(dir.x,dir.z);}
+      const body=enemy.userData.body;if(body){body.position.y=Math.sin(enemy.userData.phase*2)*.08;body.userData.legs.forEach((l,i)=>l.rotation.x=dist>5.8?Math.sin(enemy.userData.phase*3+i*Math.PI)*.35:0);body.userData.arms.forEach((a,i)=>a.rotation.x=Math.sin(enemy.userData.phase*2+i*Math.PI)*.1);}
+      if(dist<5.4&&enemy.userData.cooldown<=0){enemy.userData.cooldown=2.1;if(playerState.invuln<=0){const damage=playerState.titan?8:17;playerState.health=Math.max(0,playerState.health-damage);playerState.velocity.addScaledVector(dir.normalize(),-10);burst(player.position.clone().add(new THREE.Vector3(0,1,0)),0xb94337,10);showMessage(playerState.titan?'Titan hit · keep fighting!':'The Titan struck you! Dodge or transform.',1.5);if(playerState.health<=0){gameOver=true;showMessage('YOU FELL IN THE BREACH · REFRESH TO TRY AGAIN',5);}}}
+    }
+    function updateCamera(dt){
+      const focus=player.position.clone().add(new THREE.Vector3(0,playerState.titan?4:1.35,0));
+      const distance=playerState.titan?15:7.5;
+      const horizontal=Math.cos(playerState.pitch)*distance;
+      const desired=focus.clone().add(new THREE.Vector3(-Math.sin(playerState.yaw)*horizontal,Math.sin(playerState.pitch)*distance+2, -Math.cos(playerState.yaw)*horizontal));
+      camera.position.lerp(desired,1-Math.pow(.0008,dt));camera.lookAt(focus);
+    }
+    function updateParticles(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;const a=p.points.geometry.attributes.position;for(let j=0;j<p.vel.length;j++){p.vel[j].y-=9*dt;a.array[j*3]+=p.vel[j].x*dt;a.array[j*3+1]+=p.vel[j].y*dt;a.array[j*3+2]+=p.vel[j].z*dt;}a.needsUpdate=true;p.points.material.opacity=Math.max(0,p.life);if(p.life<=0){scene.remove(p.points);p.points.geometry.dispose();p.points.material.dispose();particles.splice(i,1);}}}
+    function loop(){requestAnimationFrame(loop);const dt=Math.min(.033,clock.getDelta());time+=dt;
+      if(started&&!gameOver){updatePlayer(dt);updateEnemy(dt);healthUI();}
+      updateParticles(dt);updateCamera(dt);warm.intensity=25+Math.sin(time*.6)*8;
+      renderer.render(scene,camera);
+    }
+    const clock=new THREE.Clock();
+    camera.position.set(0,5,23);camera.lookAt(player.position);
+    // Mouse drag camera on desktop; right-drag is also supported for look.
+    renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===1){cameraDrag=true;lastPointer={x:e.clientX,y:e.clientY};}});
+    window.addEventListener('pointerup',()=>cameraDrag=false);
+    window.addEventListener('pointermove',e=>{if(cameraDrag){playerState.yaw-=(e.clientX-lastPointer.x)*.004;playerState.pitch=THREE.MathUtils.clamp(playerState.pitch+(e.clientY-lastPointer.y)*.003,-.15,.78);lastPointer={x:e.clientX,y:e.clientY};}});
+    window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));});
+    healthUI();loop();
+  </script>
+</body>
+</html>
